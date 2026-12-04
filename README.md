@@ -8,7 +8,7 @@
 |---|---|
 | ENSv2 Sepolia | `mandate-market.eth` に販売エージェントのアドレスと説明を登録。許可額48.50 USDC、別の宛先、上限50 USDCを超える52 USDCで判断が変わる。[登録取引](https://sepolia.etherscan.io/tx/0xc6b13718452c6b57bdc7fb6c95bb801bdd63ef83a22cb65929eaa04c4c8c9b38) |
 | Hedera Testnet | 0.001 HBARの見積もり0.056647 SAUCEが下限0.055を満たし、交換で0.056647 SAUCEを受領。レシートの手数料は1.45833812 test HBAR。下限0.060では `quote-below-minimum` で停止。[交換レシート](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xc6a5549fc4dbe96eb765dfdb71af2cf759c85cdcaa626d3f846b8eb9bba5726e) |
-| Tachi EVM | Cancunで委任検査をコンパイルし、Foundryの5件が成功。Signet RPCで配置シミュレーションを確認。 |
+| Tachi EVM on Bitcoin Signet | The deployed `MandateGuard` approved an order for 48.50 USDC and rejected an order for 52.00 USDC against a 50 USDC cap. [Deployment](https://signet.tachibtcscan.com/tx/790cd5bc914481aa11dab62b63458f27cab834c8a719836e4dfb7f5158c475ef) · [Approval](https://signet.tachibtcscan.com/tx/1f378a75af8b3be157031cbd813fc53a78a7ad5844516b4c782c37977e605ced) · [Rejection](https://signet.tachibtcscan.com/tx/c65263b6ae6a63b4127ee845acd126f5319a0909185a1b46ac9b7cb54908c621) |
 
 固定データでの試作はNode.jsだけで実行できる。
 
@@ -57,7 +57,16 @@ cd tachi
 forge test
 ```
 
-Tachi向けの `MandateGuard` は、指定したエージェントからの注文を対象に、販売先・1件の上限・期限・注文IDの重複を検査し、許可した注文をイベントに記録する。FoundryではCancunを指定し、上限ちょうどの許可と同じ注文の再承認拒否、上限超過、期限到達、未許可のエージェントと販売者の拒否を検証する。Tachi Signetへの配置と取引は準備中。[TachiのEVM手順](https://docs.tachibtc.com/evm/)
+Tachi向けの `MandateGuard` は、指定したエージェントからの注文を対象に、販売先・1件の上限・期限・注文IDの重複を検査し、許可した注文をイベントに記録する。FoundryではCancunを指定し、上限ちょうどの許可と同じ注文の再承認拒否、上限超過、期限到達、未許可のエージェントと販売者の拒否を検証する。
+
+## Verify the live Tachi and ENS evidence
+
+```powershell
+npm ci --ignore-scripts
+node tachi-signnet.mjs
+```
+
+The verifier resolves `mandate-market.eth` live on Sepolia, checks that the result matches the seller in the deployed Signet contract, and reads both transaction receipts and approval flags from the public Tachi RPC. The 48.50 USDC call emitted `OrderApproved` for 48 test sats. The 52.00 USDC call returned `AmountOutsideMandate` and left its approval flag false. Its fee was 24 test sats. Signet deployment cost 427 test sats. The verifier runs without a wallet. [Tachi EVM documentation](https://docs.tachibtc.com/evm/)
 
 ## AI利用の記録
 
@@ -68,3 +77,5 @@ Codexが`hedera-quote.mjs`と`sepolia-demo.mjs`のテストネット読み取り
 Codexが `ens-market.mjs` と `web/` のSepoliaブラウザデモ、`hedera-market.mjs` と `hedera-swap.mjs` の見積もり、交換前のシミュレーション、取引結果の照合を追加した。
 
 Codexがテストネット接続の検証、ENSv2の公式CLIを用いた登録、公開デモへの登録名の反映、`architecture.md` の整理を担当した。依存ライブラリはviem、esbuild、Solidity、Foundryを使用する。
+
+Codex assisted with deployment and test orders using Tachi's TypeScript SDK, wrote `tachi-signnet.mjs` to verify the public receipts and storage, and prepared footage and narration text for the demo. [Specification and build plan](architecture.md)
