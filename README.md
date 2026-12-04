@@ -1,6 +1,14 @@
-# Mandate Market ローカル試作
+# Mandate Market
 
 小売店の仕入れエージェントが、店主の委任条件を満たす見積もりから最安値を選ぶ。委任の期限、USDC建ての上限、名前解決で得た販売者のアドレスを判定する。許可済みの販売者から上限超過の見積もりしか得られない場合は、店主の確認を待つ。
+
+[構成と判断の仕方](architecture.md) · [ブラウザデモ](https://class-now.github.io/mandate-market/)
+
+| 実演 | 確認した結果 |
+|---|---|
+| ENSv2 Sepolia | `mandate-market.eth` に販売エージェントのアドレスと説明を登録。許可額48.50 USDC、別の宛先、上限50 USDCを超える52 USDCで判断が変わる。[登録取引](https://sepolia.etherscan.io/tx/0xc6b13718452c6b57bdc7fb6c95bb801bdd63ef83a22cb65929eaa04c4c8c9b38) |
+| Hedera Testnet | 0.001 HBARの見積もり0.056647 SAUCEが下限0.055を満たし、交換で0.056647 SAUCEを受領。レシートの手数料は1.45833812 test HBAR。下限0.060では `quote-below-minimum` で停止。[交換レシート](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xc6a5549fc4dbe96eb765dfdb71af2cf759c85cdcaa626d3f846b8eb9bba5726e) |
+| Tachi EVM | Cancunで委任検査をコンパイルし、Foundryの5件が成功。Signet RPCで配置シミュレーションを確認。 |
 
 固定データでの試作はNode.jsだけで実行できる。
 
@@ -17,12 +25,12 @@ node --test mandate.test.mjs
 npm ci --ignore-scripts
 node hedera-quote.mjs 1 55
 node hedera-quote.mjs 1 60
-node sepolia-demo.mjs ur.integration-tests.eth 0x2222222222222222222222222222222222222222
-node sepolia-demo.mjs ur.integration-tests.eth 0x0000000000000000000000000000000000000001
+node sepolia-demo.mjs mandate-market.eth 0x41B6A7B9f21E60DD4dB0fbdB54F31166459344F1
+node sepolia-demo.mjs mandate-market.eth 0x0000000000000000000000000000000000000001
 ```
 
 - Hedera TestnetのSaucerSwap V1で、指定したWHBARの量に対して受け取れるSAUCEを照会する。第2引数は試作用に示した受取下限で、見積もりが下限以上なら `quote-meets-minimum`、下回れば `wait` を出す。[SaucerSwap V1の見積もり仕様](https://docs.saucerswap.finance/developers/v1/swap/swap-quote)
-- SepoliaのENS公式テスト名を解決し、明示的に渡した許可先と照合して、48.50 USDCの模擬見積もりを判定する。[ENSのテスト名と期待アドレス](https://docs.ens.domains/resolvers/universal/)
+- `mandate-market.eth` をSepoliaのUniversal Resolverで解決し、明示的に渡した許可先と照合して、48.50 USDCの模擬見積もりを判定する。[ENSv2の名前解決](https://docs.ens.domains/ensv2/tutorial-app-developers/)
 
 ## ブラウザデモ
 
@@ -32,7 +40,7 @@ npm run build
 python -m http.server 4173 --bind 127.0.0.1 --directory dist
 ```
 
-`http://127.0.0.1:4173/` で表示する。Web版とCLIは同じ判定とSepoliaの名前解決を使う。許可・宛先不一致・上限超過を選べ、独自の名前と見積もりも入力できる。現在の例は `ur.integration-tests.eth` を使い、価格は模擬値。作品用の名前を登録・解決した後、`web/example.mjs` に反映する。公開ホストには `dist/` の3ファイルを配信する。
+`http://127.0.0.1:4173/` で表示する。Web版とCLIは同じ判定とSepoliaの名前解決を使う。許可・宛先不一致・上限超過を選べ、独自の名前と見積もりも入力できる。既定の販売者はSepoliaに登録した `mandate-market.eth` で、価格は模擬値。公開ホストには `dist/` の3ファイルを配信する。
 
 ## Hedera Testnetでの試験取引
 
@@ -53,8 +61,10 @@ Tachi向けの `MandateGuard` は、指定したエージェントからの注�
 
 ## AI利用の記録
 
-Codexが[企画の委任条件](../plan.md)をもとに、`mandate.mjs`の判定、`scenario.mjs`の固定データ、`demo.mjs`の出力、`mandate.test.mjs`のテストと、本READMEの初版を作成した。
+Codexが[企画の委任条件](architecture.md)をもとに、`mandate.mjs`の判定、`scenario.mjs`の固定データ、`demo.mjs`の出力、`mandate.test.mjs`のテストと、本READMEの初版を作成した。
 
 Codexが`hedera-quote.mjs`と`sepolia-demo.mjs`のテストネット読み取り、`tachi/`の委任検査コントラクトとテスト、実行手順を追加した。
 
 Codexが `ens-market.mjs` と `web/` のSepoliaブラウザデモ、`hedera-market.mjs` と `hedera-swap.mjs` の見積もり、交換前のシミュレーション、取引結果の照合を追加した。
+
+Codexがテストネット接続の検証、ENSv2の公式CLIを用いた登録、公開デモへの登録名の反映、`architecture.md` の整理を担当した。依存ライブラリはviem、esbuild、Solidity、Foundryを使用する。
