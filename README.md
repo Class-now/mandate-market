@@ -68,6 +68,29 @@ node tachi-signnet.mjs
 
 The verifier resolves `mandate-market.eth` live on Sepolia, checks that the result matches the seller in the deployed Signet contract, and reads both transaction receipts and approval flags from the public Tachi RPC. The 48.50 USDC call emitted `OrderApproved` for 48 test sats. The 52.00 USDC call returned `AmountOutsideMandate` and left its approval flag false. Its fee was 24 test sats. Signet deployment cost 427 test sats. The verifier runs without a wallet. [Tachi EVM documentation](https://docs.tachibtc.com/evm/)
 
+## Reproduce the Hedera treasury agent’s LLM decisions
+
+Install the repository dependencies and supply your own Gemini API key as `GEMINI_API_KEY` in your shell. The example below calls Gemini and simulates any permitted swap. The wallet shown is the funded testnet demo wallet. Simulation needs no signing key.
+
+```powershell
+$wallet = '0x41B6A7B9f21E60DD4dB0fbdB54F31166459344F1'
+$routine = [datetime]::UtcNow.AddHours(8).ToString('yyyy-MM-ddTHH:mm:ssZ')
+node hedera-swap.mjs 0.001 0.055 $wallet --llm $routine
+$urgent = [datetime]::UtcNow.AddMinutes(2).ToString('yyyy-MM-ddTHH:mm:ssZ')
+node hedera-swap.mjs 0.001 0.055 $wallet --llm $urgent
+```
+
+Gemini 3.1 Flash-Lite receives the live SaucerSwap V1 quote, the simulated output and gas estimate, the required amount and the procurement schedule. The example shop's next decision is five minutes away. It prefers a fee of at most 0.01 HBAR and assigns a cost of 1 test HBAR to a missed order. These are demonstration scenario settings. The CLI prints the model decision, its reason and the inputs. [Prompt, JSON schema and settings](hedera-decision.mjs) · [Gemini API documentation](https://ai.google.dev/gemini-api/docs/structured-output)
+
+The CLI caps input at 0.001 HBAR and the transaction gas budget at 2 test HBAR. The router, fixed HBAR–SAUCE path, wallet recipient, receive floor and expiry are set by code or the operator. The simulation has to pass before the model runs. Timeout, API failure or an invalid response stops execution. For a testnet swap, substitute your own funded wallet and add `--execute`. The CLI reads its matching testnet key from standard input only after a `swap` decision. The model receives no wallet key, transaction data or signing tools.
+
+In the recorded run both cases had a live quote of **0.056446 SAUCE** for **0.001 HBAR**, a receive floor of **0.055 SAUCE**, and estimated gas of **0.29828832 test HBAR**.
+
+| Time left | Model decision | Observed outcome |
+| --- | --- | --- |
+| 7 h 59 min 56 s | `wait` in 5.184 s | The fee exceeded the shop’s preference and another decision fit before the deadline. No transaction was broadcast and the wallet nonce stayed at 1. |
+| 116 s | `swap` in 1.805 s | Waiting would miss the order. The swap received 0.056446 SAUCE with an actual network fee of 0.25750045 test HBAR. The wallet nonce advanced to 2. [Mirror Node receipt](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x01ca78d1604a292a9af7a97df3fcacd93792f675fa10b777a93677101268f378) |
+
 ## AI利用の記録
 
 Codexが[企画の委任条件](architecture.md)をもとに、`mandate.mjs`の判定、`scenario.mjs`の固定データ、`demo.mjs`の出力、`mandate.test.mjs`のテストと、本READMEの初版を作成した。
@@ -79,3 +102,5 @@ Codexが `ens-market.mjs` と `web/` のSepoliaブラウザデモ、`hedera-mark
 Codexがテストネット接続の検証、ENSv2の公式CLIを用いた登録、公開デモへの登録名の反映、`architecture.md` の整理を担当した。依存ライブラリはviem、esbuild、Solidity、Foundryを使用する。
 
 Codex assisted with deployment and test orders using Tachi's TypeScript SDK, wrote `tachi-signnet.mjs` to verify the public receipts and storage, and prepared footage and narration text for the demo. [Specification and build plan](architecture.md)
+
+Codex wrote `hedera-decision.mjs`, added its guarded execution path to `hedera-swap.mjs`, and verified the two recorded cases. At runtime Gemini 3.1 Flash-Lite selects `swap` or `wait` for the treasury agent.
