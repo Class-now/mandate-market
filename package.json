@@ -1,0 +1,7 @@
+{
+  "name": "mandate-market-prototype",
+  "private": true,
+  "dependencies": {
+    "viem": "2.58.8"
+  }
+}
