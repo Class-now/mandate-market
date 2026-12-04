@@ -21,8 +21,26 @@ node sepolia-demo.mjs ur.integration-tests.eth 0x2222222222222222222222222222222
 node sepolia-demo.mjs ur.integration-tests.eth 0x0000000000000000000000000000000000000001
 ```
 
-- Hedera TestnetのSaucerSwap V1で、指定したWHBARの量に対して受け取れるSAUCEを照会する。第2引数は試作用に示した受取下限で、見積もりが下限以上なら `quote-meets-minimum`、下回れば `wait` を出す。取引の送信は今後の実装範囲。[SaucerSwap V1の見積もり仕様](https://docs.saucerswap.finance/developers/v1/swap/swap-quote)
-- SepoliaのENS公式テスト名を解決し、明示的に渡した許可先と照合して、48.50 USDCの模擬見積もりを判定する。デモの名前はENSの既存テスト用レコード。作品用の名前の登録と公開デモは準備中。[ENSのテスト名と期待アドレス](https://docs.ens.domains/resolvers/universal/)
+- Hedera TestnetのSaucerSwap V1で、指定したWHBARの量に対して受け取れるSAUCEを照会する。第2引数は試作用に示した受取下限で、見積もりが下限以上なら `quote-meets-minimum`、下回れば `wait` を出す。[SaucerSwap V1の見積もり仕様](https://docs.saucerswap.finance/developers/v1/swap/swap-quote)
+- SepoliaのENS公式テスト名を解決し、明示的に渡した許可先と照合して、48.50 USDCの模擬見積もりを判定する。[ENSのテスト名と期待アドレス](https://docs.ens.domains/resolvers/universal/)
+
+## ブラウザデモ
+
+```powershell
+npm ci
+npm run build
+python -m http.server 4173 --bind 127.0.0.1 --directory dist
+```
+
+`http://127.0.0.1:4173/` で表示する。Web版とCLIは同じ判定とSepoliaの名前解決を使う。許可・宛先不一致・上限超過を選べ、独自の名前と見積もりも入力できる。現在の例は `ur.integration-tests.eth` を使い、価格は模擬値。作品用の名前を登録・解決した後、`web/example.mjs` に反映する。公開ホストには `dist/` の3ファイルを配信する。
+
+## Hedera Testnetでの試験取引
+
+```powershell
+node hedera-swap.mjs 0.001 0.055 <funded-testnet-address>
+```
+
+最新の見積もりが受取下限を満たす場合だけ、署名なしでV1 RouterのHBARからSAUCEへの交換をシミュレーションする。テストネット資金がある自分のアドレスで実行するには、アドレスと一致するテストネット専用鍵を保管庫から標準入力に流し、同じコマンドに `--execute` を付ける。送信ハッシュを出力し、receiptが成功した後にSAUCEの `Transfer` ログで受取額を確認する。手数料は `gasUsed × effectiveGasPrice` で表示する。[SaucerSwap V1のHBAR交換仕様](https://docs.saucerswap.finance/developers/v1/swap/swap-hbar-for-tokens)
 
 ## 委任条件のSolidityテスト
 
@@ -38,3 +56,5 @@ Tachi向けの `MandateGuard` は、指定したエージェントからの注�
 Codexが[企画の委任条件](../plan.md)をもとに、`mandate.mjs`の判定、`scenario.mjs`の固定データ、`demo.mjs`の出力、`mandate.test.mjs`のテストと、本READMEの初版を作成した。
 
 Codexが`hedera-quote.mjs`と`sepolia-demo.mjs`のテストネット読み取り、`tachi/`の委任検査コントラクトとテスト、実行手順を追加した。
+
+Codexが `ens-market.mjs` と `web/` のSepoliaブラウザデモ、`hedera-market.mjs` と `hedera-swap.mjs` の見積もり、交換前のシミュレーション、取引結果の照合を追加した。

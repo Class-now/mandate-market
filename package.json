@@ -1,7 +1,14 @@
 {
   "name": "mandate-market-prototype",
   "private": true,
+  "scripts": {
+    "build": "node web/build.mjs",
+    "test": "node --test mandate.test.mjs"
+  },
   "dependencies": {
     "viem": "2.58.8"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

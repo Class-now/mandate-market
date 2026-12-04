@@ -1,0 +1,94 @@
+import { createWalletClient, formatEther, formatUnits, isAddress, parseEventLogs, parseAbi, zeroAddress } from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+import { hederaTestnet } from 'viem/chains';
+import { hederaTestnetClient, hederaTransport, path, positiveUnits, quoteSauce, router, routerAbi } from './hedera-market.mjs';
+
+const sauce = path[1];
+const transferAbi = parseAbi(['event Transfer(address indexed from, address indexed to, uint256 value)']);
+
+async function signerFor(address) {
+  if (process.stdin.isTTY) throw new Error('Pipe the testnet signing key from the credential store.');
+  let input = '';
+  for await (const chunk of process.stdin) input += chunk;
+  const secret = input.trim();
+  if (!/^0x[0-9a-fA-F]{64}$/.test(secret)) throw new Error('The testnet credential is missing or invalid.');
+  const account = privateKeyToAccount(secret);
+  if (account.address.toLowerCase() !== address.toLowerCase()) {
+    throw new Error('The credential belongs to a different address.');
+  }
+  return account;
+}
+
+async function main() {
+  const [, , hbar, minimumSauce, address, flag, ...extra] = process.argv;
+  if (!isAddress(address ?? '') || address.toLowerCase() === zeroAddress ||
+      (flag !== undefined && flag !== '--execute') || extra.length) {
+    throw new Error('Usage: node hedera-swap.mjs <HBAR> <minimum SAUCE> <testnet wallet> [--execute]');
+  }
+  const execute = flag === '--execute';
+  const amountIn = positiveUnits(hbar, 8, 'HBAR');
+  const minimumOut = positiveUnits(minimumSauce, 6, 'SAUCE');
+  const client = await hederaTestnetClient();
+  const quoted = await quoteSauce(client, amountIn);
+  const report = {
+    chainId: hederaTestnet.id,
+    inputHbar: formatUnits(amountIn, 8),
+    quotedSauce: formatUnits(quoted, 6),
+    minimumSauce: formatUnits(minimumOut, 6),
+  };
+  if (quoted < minimumOut) {
+    console.log(JSON.stringify({ ...report, action: 'wait', reason: 'quote-below-minimum' }, null, 2));
+    return;
+  }
+
+  const deadline = BigInt(Math.floor(Date.now() / 1000) + 180);
+  const parameters = {
+    account: address,
+    address: router,
+    abi: routerAbi,
+    functionName: 'swapExactETHForTokens',
+    args: [minimumOut, path, address, deadline],
+    value: amountIn * 10n ** 10n,
+  };
+  const { result, request } = await client.simulateContract(parameters);
+  if (result.length !== path.length || result[0] !== amountIn || result[1] < minimumOut) {
+    throw new Error('The swap simulation did not meet the mandate.');
+  }
+  const [gas, gasPrice] = await Promise.all([client.estimateContractGas(parameters), client.getGasPrice()]);
+  const gasLimit = (gas * 120n + 99n) / 100n;
+  const simulated = {
+    ...report,
+    expectedSauce: formatUnits(result[1], 6),
+    maximumGasHbar: formatEther(gasLimit * gasPrice),
+  };
+  if (!execute) {
+    console.log(JSON.stringify({ ...simulated, action: 'simulation-passed' }, null, 2));
+    return;
+  }
+
+  const account = await signerFor(address);
+  const wallet = createWalletClient({ account, chain: hederaTestnet, transport: hederaTransport() });
+  const hash = await wallet.writeContract({ ...request, account, gas: gasLimit, gasPrice, type: 'legacy' });
+  console.log(JSON.stringify({ ...simulated, action: 'broadcast', hash }, null, 2));
+  const receipt = await client.waitForTransactionReceipt({ hash, timeout: 45_000 });
+  if (receipt.status !== 'success') throw new Error(`Swap was recorded with status ${receipt.status}: ${hash}`);
+  const transfers = parseEventLogs({
+    abi: transferAbi,
+    logs: receipt.logs.filter(log => log.address.toLowerCase() === sauce),
+  });
+  const received = transfers
+    .filter(log => log.args.to.toLowerCase() === address.toLowerCase())
+    .reduce((total, log) => total + log.args.value, 0n);
+  if (received < minimumOut) throw new Error(`Receipt does not prove the minimum received: ${hash}`);
+  console.log(JSON.stringify({
+    action: 'confirmed',
+    hash,
+    receivedSauce: formatUnits(received, 6),
+    feeHbar: formatEther(receipt.gasUsed * receipt.effectiveGasPrice),
+  }, null, 2));
+}
+
+main().catch(error => {
+  console.error(error.shortMessage ?? error.message);
+  process.exitCode = 1;
+});

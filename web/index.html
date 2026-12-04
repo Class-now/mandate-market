@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Check a procurement quote against a shop's purchasing mandate using live ENS resolution on Sepolia.">
+  <title>Mandate Market</title>
+  <link rel="stylesheet" href="./app.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">M</span>Mandate Market</a>
+    <span class="network">Ethereum Sepolia</span>
+  </header>
+  <main>
+    <section class="intro" aria-labelledby="title">
+      <p class="eyebrow">PROCUREMENT DEMO</p>
+      <h1 id="title">Can this agent<br>place the order?</h1>
+      <p>Resolve a seller’s ENS name and check a simulated quote against the shop’s 50 USDC mandate.</p>
+    </section>
+    <div class="workspace">
+      <form class="panel form-panel" id="quote-form">
+        <h2>Check a quote</h2>
+        <fieldset>
+          <legend>Example quotes</legend>
+          <div class="examples">
+            <button type="button" data-example="allowed" aria-pressed="true">Allowed</button>
+            <button type="button" data-example="seller" aria-pressed="false">Wrong wallet</button>
+            <button type="button" data-example="budget" aria-pressed="false">Over budget</button>
+          </div>
+        </fieldset>
+        <label for="seller">Seller ENS name</label>
+        <input id="seller" name="seller" required autocomplete="off" spellcheck="false" maxlength="255">
+        <label for="wallet">Wallet authorized by the shop</label>
+        <input id="wallet" name="wallet" required autocomplete="off" spellcheck="false" maxlength="42">
+        <label for="quote">Quote amount <span class="unit">USDC</span></label>
+        <input id="quote" name="quote" value="48.50" required inputmode="decimal" maxlength="18">
+        <button class="primary" type="submit">Resolve and check</button>
+      </form>
+      <section class="panel decision-panel" aria-labelledby="decision-title">
+        <h2 id="decision-title">Mandate decision</h2>
+        <div id="report" aria-live="polite" aria-atomic="true">
+          <p class="outcome" id="outcome" data-state="ready">Ready to check</p>
+          <p class="detail" id="detail">The agent compares the resolved address and quote against the mandate.</p>
+          <dl>
+            <div><dt>Resolved wallet</dt><dd id="resolved">—</dd></div>
+            <div><dt>Quote / mandate limit</dt><dd id="amount">— / 50 USDC</dd></div>
+            <div><dt>ENS source</dt><dd id="chain">Ethereum Sepolia</dd></div>
+          </dl>
+        </div>
+      </section>
+    </div>
+    <p class="footnote" id="fixture-note">Example seller uses the ENS integration-test record. Quote amounts are simulated.</p>
+  </main>
+</body>
+</html>
